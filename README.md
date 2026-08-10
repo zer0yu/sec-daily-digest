@@ -1,3 +1,5 @@
+
+
 # sec-daily-digest
 
 English is the primary README. Chinese version: [README.zh-CN.md](README.zh-CN.md).
@@ -30,7 +32,7 @@ bun scripts/sec-digest.ts --dry-run --output ./output/digest.md
 An AI-scored, deduplicated cybersecurity digest from **dual data sources** (security RSS + Twitter/X researchers):
 
 | Layer | Scale | Content |
-|-------|-------|-------|
+|-------|-------|---------|
 | 📡 RSS (tiny) | ~50 feeds | CyberSecurityRSS curated — vulns, threat intel, malware… |
 | 📡 RSS (full) | 400+ feeds | Full CyberSecurityRSS OPML (`--opml full`) |
 | 🐦 Twitter/X | 15 researchers | Tavis Ormandy, Brian Krebs, Kevin Beaumont, Marcus Hutchins… |
@@ -96,7 +98,7 @@ cd /path/to/sec-daily-digest
 bun install
 
 # Dry run (no AI, no Twitter)
-bun scripts/sec-digest.ts --dry-run --output ./output/digest.md
+bun scripts/sec-digest.ts --dry-run --no-twitter --output ./output/digest.md
 
 # With AI scoring
 OPENAI_API_KEY=sk-... bun scripts/sec-digest.ts \
