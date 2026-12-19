@@ -9,9 +9,10 @@ env:
   ANTHROPIC_API_KEY: Anthropic Claude provider key
   OLLAMA_BASE_URL: Ollama base URL (optional, defaults to http://localhost:11434)
   # Twitter/X sources (optional; at least one enables KOL section)
-  TWITTERAPI_IO_KEY: twitterapi.io API key (preferred)
+  BLIPBIRD_API_KEY: Paid timelines with explicit blipbird backend
+  TWITTERAPI_IO_KEY: Legacy TwitterAPI.io key
   X_BEARER_TOKEN: Official Twitter API v2 bearer token
-  TWITTER_API_BACKEND: "twitterapiio|official|auto" (default: auto)
+  TWITTER_API_BACKEND: "blipbird|twitterapiio|official|auto" (default: auto)
   # State directory
   SEC_DAILY_DIGEST_HOME: Custom state root (default: ~/.sec-daily-digest)
 ---
@@ -41,7 +42,7 @@ Trigger command: `/sec-digest`.
 bun scripts/sec-digest.ts --dry-run --output ./output/digest.md
 
 # With AI scoring + Twitter KOLs
-TWITTERAPI_IO_KEY=your-key bun scripts/sec-digest.ts \
+TWITTER_API_BACKEND=blipbird BLIPBIRD_API_KEY=your-key bun scripts/sec-digest.ts \
   --provider claude --opml tiny --hours 48 --output ./output/digest.md
 
 # Weekly mode (168h window)
@@ -134,7 +135,8 @@ sources:
 
 | Env Var Set | Backend Used |
 |-------------|-------------|
-| `TWITTERAPI_IO_KEY` | twitterapi.io (preferred, 5 QPS) |
+| `BLIPBIRD_API_KEY` | Paid timelines, requires `TWITTER_API_BACKEND=blipbird` |
+| `TWITTERAPI_IO_KEY` | Legacy key, TwitterAPI.io discontinued service (410) |
 | `X_BEARER_TOKEN` only | Official Twitter API v2 (5 concurrent) |
 | Both | twitterapi.io |
 | Neither | Twitter disabled (silent) |

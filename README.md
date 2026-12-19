@@ -103,14 +103,14 @@ OPENAI_API_KEY=sk-... bun scripts/sec-digest.ts \
   --provider openai --opml tiny --hours 48 --output ./output/digest.md
 
 # With Twitter KOLs
-TWITTERAPI_IO_KEY=your-key bun scripts/sec-digest.ts \
+TWITTER_API_BACKEND=blipbird BLIPBIRD_API_KEY=your-key bun scripts/sec-digest.ts \
   --provider claude --output ./output/digest.md
 
 # Weekly mode
 bun scripts/sec-digest.ts --mode weekly --provider openai --output ./output/weekly.md
 
 # Full-featured
-TWITTERAPI_IO_KEY=your-key bun scripts/sec-digest.ts \
+TWITTER_API_BACKEND=blipbird BLIPBIRD_API_KEY=your-key bun scripts/sec-digest.ts \
   --provider claude --enrich --email me@example.com \
   --output ./output/digest.md
 ```
@@ -157,9 +157,10 @@ TWITTERAPI_IO_KEY=your-key bun scripts/sec-digest.ts \
 
 | Variable | Description |
 |----------|-------------|
-| `TWITTERAPI_IO_KEY` | [twitterapi.io](https://twitterapi.io) key — preferred, 5 QPS |
+| `BLIPBIRD_API_KEY` | Paid timelines, requires `TWITTER_API_BACKEND=blipbird` |
+| `TWITTERAPI_IO_KEY` | Legacy key, TwitterAPI.io discontinued service (410) |
 | `X_BEARER_TOKEN` | Official Twitter API v2 bearer token |
-| `TWITTER_API_BACKEND` | `twitterapiio\|official\|auto` (default: `auto`) |
+| `TWITTER_API_BACKEND` | `blipbird\|twitterapiio\|official\|auto` (default: `auto`) |
 
 Backend selection logic:
 - `TWITTERAPI_IO_KEY` set → use twitterapi.io
