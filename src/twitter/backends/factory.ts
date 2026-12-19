@@ -5,6 +5,15 @@ import { createOfficialBackend } from "./official";
 export function selectBackend(env: NodeJS.ProcessEnv, fetcher: typeof fetch = fetch): TwitterBackend | null {
   const explicit = env.TWITTER_API_BACKEND;
 
+  if (explicit === "blipbird") {
+    const key = env.BLIPBIRD_API_KEY?.trim();
+    if (!key) {
+      console.warn("[twitter/factory] TWITTER_API_BACKEND=blipbird requires BLIPBIRD_API_KEY");
+      return null;
+    }
+    return createTwitterApiIoBackend(key, fetcher, "blipbird");
+  }
+
   if (explicit === "twitterapiio") {
     const key = env.TWITTERAPI_IO_KEY;
     if (!key) {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createTwitterApiIoBackend } from "../../../src/twitter/backends/twitterapiio";
+import { selectBackend } from "../../../src/twitter/backends/factory";
 import type { TwitterSourceConfig } from "../../../src/config/sources";
 
 const sources: TwitterSourceConfig[] = [
@@ -124,5 +125,44 @@ describe("createTwitterApiIoBackend", () => {
     const results = await backend.fetch(sources, cutoff);
     expect(results[0]?.status).toBe("error");
     expect(results[0]?.count).toBe(0);
+  });
+});
+
+describe("explicit timeline provider", () => {
+  test("Blipbird keeps the time window and normalizes nested engagement", async () => {
+    const fetcher = async (url: string, init: RequestInit) => {
+      expect(new URL(url).hostname).toBe("api.blipbird.com");
+      expect(new Headers(init.headers).get("X-API-Key")).toBe("new");
+      expect(init.redirect).toBe("error");
+      return Response.json({ data: { tweets: [
+        { id: "1", text: "recent", createdAt: recentDate, likeCount: 12, retweetedTweet: null },
+        { id: "2", text: "old", createdAt: oldDate },
+        { id: "3", text: "undated" },
+      ] } });
+    };
+    const reader = selectBackend({
+      TWITTER_API_BACKEND: "blipbird", BLIPBIRD_API_KEY: "new", TWITTERAPI_IO_KEY: "old",
+    } as NodeJS.ProcessEnv, fetcher as typeof fetch);
+    const [result] = await reader!.fetch(sources, cutoff);
+    expect(result?.tweets).toHaveLength(1);
+    expect(result?.tweets[0]?.metrics.like_count).toBe(12);
+  });
+
+  test("explicit Blipbird never falls back to a legacy key", () => {
+    expect(selectBackend({
+      TWITTER_API_BACKEND: "blipbird", TWITTERAPI_IO_KEY: "old",
+    } as NodeJS.ProcessEnv)).toBeNull();
+  });
+
+  test("does not retry a discontinued timeline", async () => {
+    let calls = 0;
+    const reader = createTwitterApiIoBackend("old", (async () => {
+      calls++;
+      return new Response(null, { status: 410 });
+    }) as typeof fetch);
+    const [result] = await reader.fetch(sources, cutoff);
+    expect(result?.status).toBe("error");
+    expect(result?.error).toContain("410");
+    expect(calls).toBe(1);
   });
 });

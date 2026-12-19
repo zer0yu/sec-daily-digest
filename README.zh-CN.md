@@ -103,14 +103,14 @@ OPENAI_API_KEY=sk-... bun scripts/sec-digest.ts \
   --provider openai --opml tiny --hours 48 --output ./output/digest.md
 
 # 带 Twitter KOL
-TWITTERAPI_IO_KEY=your-key bun scripts/sec-digest.ts \
+TWITTER_API_BACKEND=blipbird BLIPBIRD_API_KEY=your-key bun scripts/sec-digest.ts \
   --provider claude --output ./output/digest.md
 
 # 周报模式
 bun scripts/sec-digest.ts --mode weekly --provider openai --output ./output/weekly.md
 
 # 全功能
-TWITTERAPI_IO_KEY=your-key bun scripts/sec-digest.ts \
+TWITTER_API_BACKEND=blipbird BLIPBIRD_API_KEY=your-key bun scripts/sec-digest.ts \
   --provider claude --enrich --email me@example.com \
   --output ./output/digest.md
 ```
@@ -157,9 +157,10 @@ TWITTERAPI_IO_KEY=your-key bun scripts/sec-digest.ts \
 
 | 变量 | 说明 |
 |------|------|
-| `TWITTERAPI_IO_KEY` | [twitterapi.io](https://twitterapi.io) API Key，推荐，5 QPS |
+| `BLIPBIRD_API_KEY` | 付费账号动态，需显式设置 `TWITTER_API_BACKEND=blipbird` |
+| `TWITTERAPI_IO_KEY` | 旧密钥，TwitterAPI.io 已停服 (410) |
 | `X_BEARER_TOKEN` | 官方 Twitter API v2 Bearer Token |
-| `TWITTER_API_BACKEND` | `twitterapiio\|official\|auto`（默认 `auto`） |
+| `TWITTER_API_BACKEND` | `blipbird\|twitterapiio\|official\|auto`（默认 `auto`） |
 
 后端自动选择逻辑：
 - 有 `TWITTERAPI_IO_KEY` → 使用 twitterapi.io

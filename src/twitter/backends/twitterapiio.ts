@@ -7,10 +7,18 @@ const MAX_CONCURRENT = 3;
 const RETRY_DELAYS = [250, 500];
 const RATE_LIMIT_WAIT = 5000;
 
+type Provider = "twitterapiio" | "blipbird";
+
 interface ApiTweet {
   id: string;
   text: string;
-  created_at: string;
+  created_at?: string;
+  createdAt?: string;
+  likeCount?: number;
+  retweetCount?: number;
+  replyCount?: number;
+  quoteCount?: number;
+  viewCount?: number;
   retweetedTweet?: unknown;
   public_metrics?: {
     like_count?: number;
@@ -23,6 +31,9 @@ interface ApiTweet {
 
 interface ApiResponse {
   tweets?: ApiTweet[];
+  data?: { tweets?: ApiTweet[] };
+  error?: unknown;
+  status?: string;
   has_next_page?: boolean;
   next_cursor?: string;
 }
@@ -36,8 +47,10 @@ async function fetchPage(
   apiKey: string,
   cursor: string | undefined,
   fetcher: typeof fetch,
+  provider: Provider,
 ): Promise<ApiResponse> {
-  const url = new URL("https://api.twitterapi.io/twitter/user/last_tweets");
+  const base = provider === "blipbird" ? "https://api.blipbird.com" : "https://api.twitterapi.io";
+  const url = new URL("/twitter/user/last_tweets", base);
   url.searchParams.set("userName", handle);
   url.searchParams.set("includeReplies", "false");
   if (cursor) {
@@ -46,6 +59,7 @@ async function fetchPage(
 
   for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
     const response = await fetcher(url.toString(), {
+      redirect: "error",
       headers: { "X-API-Key": apiKey },
     });
 
@@ -54,6 +68,9 @@ async function fetchPage(
       continue;
     }
 
+    if (response.status === 410 && provider === "twitterapiio") {
+      throw new Error("TwitterAPI.io discontinued timelines (410). Configure a live backend.");
+    }
     if (!response.ok) {
       if (attempt < RETRY_DELAYS.length) {
         await sleep(RETRY_DELAYS[attempt]!);
@@ -62,13 +79,18 @@ async function fetchPage(
       throw new Error(`HTTP ${response.status}`);
     }
 
-    return (await response.json()) as ApiResponse;
+    const body = (await response.json()) as ApiResponse;
+    const tweets = body.tweets ?? body.data?.tweets;
+    if (body.error || body.status === "error" || body.status === "failed" || !Array.isArray(tweets)) {
+      throw new Error("Invalid X timeline response");
+    }
+    return { ...body, tweets };
   }
 
   throw new Error("Max retries exceeded");
 }
 
-function buildTweetArticle(tweet: ApiTweet, source: TwitterSourceConfig): TweetArticle {
+function buildTweetArticle(tweet: ApiTweet, source: TwitterSourceConfig, pubDate: Date): TweetArticle {
   const m = tweet.public_metrics ?? {};
   return {
     tweetId: tweet.id,
@@ -76,16 +98,16 @@ function buildTweetArticle(tweet: ApiTweet, source: TwitterSourceConfig): TweetA
     displayName: source.name,
     title: tweet.text,
     link: `https://twitter.com/${source.handle}/status/${tweet.id}`,
-    pubDate: new Date(tweet.created_at),
+    pubDate,
     description: tweet.text,
     sourceName: source.name,
     sourceUrl: `https://twitter.com/${source.handle}`,
     metrics: {
-      like_count: m.like_count ?? 0,
-      retweet_count: m.retweet_count ?? 0,
-      reply_count: m.reply_count ?? 0,
-      quote_count: m.quote_count ?? 0,
-      impression_count: m.impression_count ?? 0,
+      like_count: m.like_count ?? tweet.likeCount ?? 0,
+      retweet_count: m.retweet_count ?? tweet.retweetCount ?? 0,
+      reply_count: m.reply_count ?? tweet.replyCount ?? 0,
+      quote_count: m.quote_count ?? tweet.quoteCount ?? 0,
+      impression_count: m.impression_count ?? tweet.viewCount ?? 0,
     },
   };
 }
@@ -96,6 +118,7 @@ async function fetchSourceTweets(
   apiKey: string,
   limiter: RateLimiter,
   fetcher: typeof fetch,
+  provider: Provider,
 ): Promise<TwitterSourceResult> {
   try {
     const tweets: TweetArticle[] = [];
@@ -103,14 +126,15 @@ async function fetchSourceTweets(
 
     for (let page = 0; page < MAX_PAGES; page++) {
       await limiter.wait();
-      const data = await fetchPage(source.handle, apiKey, cursor, fetcher);
+      const data = await fetchPage(source.handle, apiKey, cursor, fetcher, provider);
       const rawTweets = data.tweets ?? [];
 
       for (const tweet of rawTweets) {
-        if (tweet.retweetedTweet !== undefined) continue;
+        if (tweet.retweetedTweet != null) continue;
         if (tweet.text.startsWith("RT @")) continue;
-        if (new Date(tweet.created_at) < cutoff) continue;
-        tweets.push(buildTweetArticle(tweet, source));
+        const date = new Date(tweet.createdAt ?? tweet.created_at ?? "");
+        if (!Number.isFinite(date.getTime()) || date < cutoff) continue;
+        tweets.push(buildTweetArticle(tweet, source, date));
       }
 
       if (!data.has_next_page || !data.next_cursor) break;
@@ -136,7 +160,11 @@ async function fetchSourceTweets(
   }
 }
 
-export function createTwitterApiIoBackend(apiKey: string, fetcher: typeof fetch = fetch): TwitterBackend {
+export function createTwitterApiIoBackend(
+  apiKey: string,
+  fetcher: typeof fetch = fetch,
+  provider: Provider = "twitterapiio",
+): TwitterBackend {
   return {
     async fetch(sources: TwitterSourceConfig[], cutoff: Date): Promise<TwitterSourceResult[]> {
       const limiter = new RateLimiter(5);
@@ -145,7 +173,7 @@ export function createTwitterApiIoBackend(apiKey: string, fetcher: typeof fetch 
       for (let i = 0; i < sources.length; i += MAX_CONCURRENT) {
         const batch = sources.slice(i, i + MAX_CONCURRENT);
         const batchResults = await Promise.all(
-          batch.map((source) => fetchSourceTweets(source, cutoff, apiKey, limiter, fetcher)),
+          batch.map((source) => fetchSourceTweets(source, cutoff, apiKey, limiter, fetcher, provider)),
         );
         results.push(...batchResults);
       }
